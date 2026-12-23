@@ -1,0 +1,8 @@
+{
+  "name": "nearly-there",
+  "version": "0.1.0",
+  "description": "See what your agents are doing, and roughly when they'll be done, in plain language.",
+  "author": { "name": "shotacurtisruo" },
+  "homepage": "https://github.com/shotacurtisruo/nearly-there",
+  "license": "MIT"
+}

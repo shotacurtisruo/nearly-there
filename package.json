@@ -1,0 +1,11 @@
+{
+  "name": "nearly-there",
+  "version": "0.1.0",
+  "description": "See what your Claude Code agents are doing, and roughly when they'll be done, in plain language.",
+  "license": "MIT",
+  "bin": { "nearly-there": "bin/nearly-there.js" },
+  "files": ["bin", "lib", "public"],
+  "engines": { "node": ">=18" },
+  "scripts": { "start": "node bin/nearly-there.js", "demo": "node bin/nearly-there.js --demo", "test": "node --test test/tracker.test.js test/estimate.test.js test/snapshot.test.js" },
+  "repository": { "type": "git", "url": "git+https://github.com/shotacurtisruo/nearly-there.git" }
+}
