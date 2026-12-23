@@ -1,6 +1,6 @@
 {
   "name": "nearly-there",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "See what your Claude Code agents are doing, and roughly when they'll be done, in plain language.",
   "license": "MIT",
   "bin": { "nearly-there": "bin/nearly-there.js" },

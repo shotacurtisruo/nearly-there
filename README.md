@@ -6,10 +6,10 @@ See what your Claude Code agents are doing, and roughly when they'll be done, in
 
 - **What is it doing?** "Running tests to check the work", not `npm test -- --ci`.
 - **How long will it take?** A best guess, a likely range and a clock time.
-- **Does it need me?** Agents waiting for an answer or permission go to the top, in yellow.
+- **Does it need me?** Agents waiting for an answer or permission go to the top, marked in orange.
 - **Who is helping?** Helpers (subagents) appear under the agent that started them.
 
-Open **Show details** on any agent for its to-do list and recent steps. You can also turn on alerts for when an agent finishes or needs you.
+Click any agent for its to-do list and recent steps. You can also turn on alerts for when an agent finishes or needs you.
 
 ## Install
 
