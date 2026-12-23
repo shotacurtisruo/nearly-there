@@ -16,7 +16,8 @@ const HELP = `Nearly There: see what your Claude Code agents are doing and when 
   nearly-there --demo        open it with made-up agents
   nearly-there --accuracy    check the time estimates against your own past tasks
   nearly-there --port 5000   use a different port (default 4747)
-  nearly-there --no-open     don't open the browser`;
+  nearly-there --no-open     don't open the browser
+  nearly-there --auto-open off   (plugin) don't open by itself when helpers start; "on" undoes it`;
 
 function open(url) {
   if (has('--no-open')) return;
@@ -52,6 +53,25 @@ const ping = () => new Promise((resolve) => {
   req.on('timeout', () => req.destroy()).on('error', () => resolve(null));
 });
 
+/** Run by the plugin when a session starts a helper. Stays silent: nobody asked for this output. */
+async function fromHook() {
+  let input = '';
+  for await (const chunk of process.stdin) input += chunk;
+  if (!require('../lib/auto').shouldOpen(input)) return;
+  const running = await ping();
+  if (running && running.watched) return; // already open in a tab
+  console.log = console.error = () => {};
+  await background();
+  process.exitCode = 0;
+}
+
+function autoOpen() {
+  const choice = args[args.indexOf('--auto-open') + 1];
+  if (choice !== 'on' && choice !== 'off') { console.error('Use --auto-open on or --auto-open off'); process.exitCode = 1; return; }
+  require('../lib/auto').setAuto(choice === 'on');
+  console.log(choice === 'on' ? 'The page will open by itself when a session starts a helper.' : 'The page will no longer open by itself.');
+}
+
 async function stop() {
   const running = await ping();
   if (!running) return console.log('Nearly There is not running.');
@@ -61,7 +81,7 @@ async function stop() {
 
 async function background() {
   if (!(await ping())) {
-    const pass = args.filter((a) => a !== '--background').concat('--no-open');
+    const pass = args.filter((a) => a !== '--background' && a !== '--from-hook').concat('--no-open');
     spawn(process.execPath, [__filename, ...pass], { stdio: 'ignore', detached: true }).unref();
     for (let i = 0; i < 25 && !(await ping()); i++) await new Promise((r) => setTimeout(r, 200));
     if (!(await ping())) {
@@ -98,6 +118,8 @@ function start() {
 
 if (has('--help') || has('-h')) console.log(HELP);
 else if (!Number.isInteger(port) || port < 1 || port > 65535) { console.error('--port needs a number from 1 to 65535'); process.exitCode = 1; }
+else if (has('--auto-open')) autoOpen();
+else if (has('--from-hook')) fromHook().catch(() => {});
 else if (has('--accuracy')) showAccuracy();
 else if (has('--stop')) stop();
 else if (has('--background')) background();

@@ -22,7 +22,9 @@ claude plugin marketplace add shotacurtisruo/nearly-there
 claude plugin install nearly-there@nearly-there
 ```
 
-Then, in a new Claude Code session, type `/nearly-there:open` or ask "how are my agents doing?"
+The page then opens in your browser by itself the first time a new session starts a helper. It opens at most once per session, and not at all if you already have it open. To open it any time, type `/nearly-there:open` or ask "how are my agents doing?"
+
+Don't want it opening by itself? Ask Claude to "stop Nearly There opening by itself".
 
 **Without installing:**
 
@@ -39,6 +41,7 @@ Add `--demo` to try it with made-up agents. It finds agents that are already run
 | `--accuracy` | Check the time estimates against your own past tasks |
 | `--port 5000` | Use another port (default 4747) |
 | `--no-open` | Don't open the browser |
+| `--auto-open off` | Stop the plugin opening the page by itself (`on` undoes it) |
 
 ## How the time estimate works
 
@@ -54,11 +57,12 @@ Your numbers will differ. Run it with `--accuracy` to see them. Until you have a
 
 ## Privacy
 
-Everything stays on your computer. Nearly There reads the logs Claude Code already keeps in `~/.claude`, never changes them, and makes no outside connections. The page can only be opened from your own computer, but it does show your prompts and file names, so take care when sharing your screen.
+Everything stays on your computer. Nearly There reads the logs Claude Code already keeps in `~/.claude`, never changes them, and makes no outside connections. The plugin keeps a small `~/.nearly-there` folder to remember which sessions it has opened the page for and whether you turned that off. The page can only be opened from your own computer, but it does show your prompts and file names, so take care when sharing your screen.
 
 ## Limits
 
 - It shows Claude Code agents running on this computer. It doesn't show cloud sessions or other tools' agents.
+- The page doesn't open by itself over SSH, in CI, or for scripts that run Claude Code (`claude -p`).
 - It relies on Claude Code's own log files. Their format isn't a public standard, so a Claude Code update could break something. Please [open an issue](https://github.com/shotacurtisruo/nearly-there/issues) if it does.
 - It has been used on macOS. Automated tests also run on Windows and Linux, but nobody has tried the page there yet.
 
