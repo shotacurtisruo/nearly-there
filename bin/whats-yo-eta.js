@@ -8,16 +8,16 @@ const has = (f) => args.includes(f);
 const at = args.indexOf('--port');
 const port = at >= 0 ? Number(args[at + 1]) : 4747;
 
-const HELP = `Nearly There: see what your Claude Code agents are doing and when they might finish.
+const HELP = `What’s Yo ETA: see what your Claude Code agents are doing and when they might finish.
 
-  nearly-there               open the page
-  nearly-there --background  open it and keep it running after this window closes
-  nearly-there --stop        stop it
-  nearly-there --demo        open it with made-up agents
-  nearly-there --accuracy    check the time estimates against your own past tasks
-  nearly-there --port 5000   use a different port (default 4747)
-  nearly-there --no-open     don't open the browser
-  nearly-there --auto-open off   (plugin) don't open by itself when helpers start; "on" undoes it`;
+  whats-yo-eta               open the page
+  whats-yo-eta --background  open it and keep it running after this window closes
+  whats-yo-eta --stop        stop it
+  whats-yo-eta --demo        open it with made-up agents
+  whats-yo-eta --accuracy    check the time estimates against your own past tasks
+  whats-yo-eta --port 5000   use a different port (default 4747)
+  whats-yo-eta --no-open     don't open the browser
+  whats-yo-eta --auto-open off   (plugin) don't open by itself when helpers start; "on" undoes it`;
 
 function open(url) {
   if (has('--no-open')) return;
@@ -42,12 +42,12 @@ async function showAccuracy() {
 
 const url = `http://localhost:${port}`;
 
-/** Is a copy of Nearly There already on this port? Resolves to its details, or null. */
+/** Is a copy of What’s Yo ETA already on this port? Resolves to its details, or null. */
 const ping = () => new Promise((resolve) => {
   const req = http.get(`http://127.0.0.1:${port}/api/ping`, { timeout: 2000 }, (res) => {
     let body = '';
     res.on('data', (d) => (body += d)).on('end', () => {
-      try { const r = JSON.parse(body); resolve(r.app === 'nearly-there' ? r : null); } catch { resolve(null); }
+      try { const r = JSON.parse(body); resolve(r.app === 'whats-yo-eta' ? r : null); } catch { resolve(null); }
     });
   });
   req.on('timeout', () => req.destroy()).on('error', () => resolve(null));
@@ -74,7 +74,7 @@ function autoOpen() {
 
 async function stop() {
   const running = await ping();
-  if (!running) return console.log('Nearly There is not running.');
+  if (!running) return console.log('What’s Yo ETA is not running.');
   process.kill(running.pid);
   console.log('Stopped.');
 }
@@ -90,7 +90,7 @@ async function background() {
       return;
     }
   }
-  console.log(`Nearly There is running at ${url}`);
+  console.log(`What’s Yo ETA is running at ${url}`);
   open(url);
 }
 
@@ -111,7 +111,7 @@ function start() {
     process.exitCode = 1;
   });
   server.listen(port, '127.0.0.1', () => {
-    console.log(`Nearly There is running at ${url}\nKeep this open. Press Ctrl+C to stop.`);
+    console.log(`What’s Yo ETA is running at ${url}\nKeep this open. Press Ctrl+C to stop.`);
     open(url);
   });
 }

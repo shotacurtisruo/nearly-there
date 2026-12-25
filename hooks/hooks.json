@@ -1,5 +1,5 @@
 {
-  "description": "Opens the Nearly There page the first time a session starts a helper.",
+  "description": "Opens the What’s Yo ETA page the first time a session starts a helper.",
   "hooks": {
     "SubagentStart": [
       {
@@ -7,7 +7,7 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/bin/nearly-there.js", "--from-hook"],
+            "args": ["${CLAUDE_PLUGIN_ROOT}/bin/whats-yo-eta.js", "--from-hook"],
             "async": true,
             "timeout": 30
           }

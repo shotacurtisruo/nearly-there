@@ -215,7 +215,7 @@ function render(s) {
   const [h, sub] = headline(s);
   put($('#headline'), h); put($('#sub'), sub);
   const busy = groups.working.length;
-  document.title = groups.needs.length ? 'Needs you · Nearly There' : busy ? `${busy} working · Nearly There` : 'Nearly There';
+  document.title = groups.needs.length ? 'Needs you · What’s Yo ETA' : busy ? `${busy} working · What’s Yo ETA` : 'What’s Yo ETA';
 }
 
 // ---- Optional alerts
@@ -243,7 +243,7 @@ async function tick() {
     misses = 0;
   } catch {
     if (++misses >= 3) {
-      put($('#headline'), 'Nearly There has stopped');
+      put($('#headline'), 'What’s Yo ETA has stopped');
       put($('#sub'), 'Your agents are not affected. Start it again to see them here.');
     }
   }

@@ -1,8 +1,8 @@
 {
-  "name": "nearly-there",
-  "version": "0.3.0",
+  "name": "whats-yo-eta",
+  "version": "0.4.0",
   "description": "See what your agents are doing, and roughly when they'll be done, in plain language.",
   "author": { "name": "shotacurtisruo" },
-  "homepage": "https://github.com/shotacurtisruo/nearly-there",
+  "homepage": "https://github.com/shotacurtisruo/whats-yo-eta",
   "license": "MIT"
 }

@@ -9,7 +9,7 @@ const path = require('path');
 const { shouldOpen, setAuto } = require('../lib/auto');
 const { createServer } = require('../lib/server');
 
-const BIN = path.join(__dirname, '..', 'bin', 'nearly-there.js');
+const BIN = path.join(__dirname, '..', 'bin', 'whats-yo-eta.js');
 const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'nearly-'));
 const input = (id) => JSON.stringify({ session_id: id });
 
@@ -68,7 +68,7 @@ test('four helpers starting at once start one page, silently', async () => {
   const running = await ping(port);
   try {
     assert.deepEqual(runs, Array(4).fill({ code: 0, out: '' }));
-    assert.equal(running.app, 'nearly-there');
+    assert.equal(running.app, 'whats-yo-eta');
   } finally { if (running) process.kill(running.pid); }
 });
 

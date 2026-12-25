@@ -1,8 +1,8 @@
 {
-  "name": "nearly-there",
+  "name": "whats-yo-eta",
   "description": "A friendly progress page for Claude Code agents.",
   "owner": { "name": "shotacurtisruo" },
   "plugins": [
-    { "name": "nearly-there", "source": "./", "description": "See what your agents are doing, and roughly when they'll be done, in plain language." }
+    { "name": "whats-yo-eta", "source": "./", "description": "See what your agents are doing, and roughly when they'll be done, in plain language." }
   ]
 }
