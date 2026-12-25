@@ -5,7 +5,7 @@ const fs = require('fs');
 const http = require('http');
 const os = require('os');
 const path = require('path');
-const { Watcher, withHelpers } = require('../lib/snapshot');
+const { Watcher, withHelpers, workFolder, startedIn } = require('../lib/snapshot');
 const { createServer } = require('../lib/server');
 const { T0, ask, call, result, reply } = require('./rows');
 
@@ -68,4 +68,20 @@ test('only answers to its own address', async () => {
   assert.equal(await get('localhost:4747'), 200);
   assert.equal(await get('evil.example'), 403);
   server.close(); server.closeAllConnections();
+});
+
+test('sorts agents into work folders', () => {
+  const names = (cwd) => Object.values(workFolder(cwd));
+  assert.deepEqual(names('/code/bakery'), ['/code/bakery', 'bakery']);
+  assert.deepEqual(names('/code/bakery/'), ['/code/bakery', 'bakery']);
+  assert.deepEqual(names('/code/bakery/.claude/worktrees/new-menu'), ['/code/bakery', 'bakery']);
+  assert.deepEqual(names('C:\\code\\bakery\\.claude\\worktrees\\new-menu'), ['C:\\code\\bakery', 'bakery']);
+  assert.notEqual(workFolder('/old/site').folder, workFolder('/new/site').folder);
+  assert.equal(workFolder(os.homedir()).project, 'Home folder');
+  assert.equal(workFolder(undefined).project, 'Other');
+});
+
+test('files an agent under the folder it started in', { skip: process.platform === 'win32' }, () => {
+  assert.equal(startedIn('/code/my.bakery/site/css', '/x/projects/-code-my-bakery/s1.jsonl'), '/code/my.bakery');
+  assert.equal(startedIn('/somewhere/else', '/x/projects/-code-my-bakery/s1.jsonl'), '/somewhere/else');
 });

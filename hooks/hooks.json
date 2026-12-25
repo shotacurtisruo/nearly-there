@@ -1,18 +1,1 @@
-{
-  "description": "Opens the What’s Yo ETA page the first time a session starts a helper.",
-  "hooks": {
-    "SubagentStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/bin/whats-yo-eta.js", "--from-hook"],
-            "async": true,
-            "timeout": 30
-          }
-        ]
-      }
-    ]
-  }
-}
+{ "modules": ["./register.tsx"] }

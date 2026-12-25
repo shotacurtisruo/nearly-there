@@ -1,2 +1,4 @@
+.claude-plugin/types/
+.claude-plugin/tsconfig.json
+tsconfig.json
 node_modules/
-.DS_Store

@@ -1,11 +1,11 @@
 {
   "name": "whats-yo-eta",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "See what your Claude Code agents are doing, and roughly when they'll be done, in plain language.",
   "license": "MIT",
   "bin": { "whats-yo-eta": "bin/whats-yo-eta.js" },
   "files": ["bin", "lib", "public"],
   "engines": { "node": ">=18" },
-  "scripts": { "start": "node bin/whats-yo-eta.js", "demo": "node bin/whats-yo-eta.js --demo", "test": "node --test test/tracker.test.js test/estimate.test.js test/snapshot.test.js test/auto.test.js" },
+  "scripts": { "start": "node bin/whats-yo-eta.js", "demo": "node bin/whats-yo-eta.js --demo", "test": "node --test test/tracker.test.js test/estimate.test.js test/snapshot.test.js" },
   "repository": { "type": "git", "url": "git+https://github.com/shotacurtisruo/whats-yo-eta.git" }
 }

@@ -24,24 +24,32 @@ const clock = (t) => {
   const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   return day ? time : `${d.toLocaleDateString([], { weekday: 'short' })} ${time}`;
 };
-const finishClock = (now, left) => {
+const finishTime = (now, left) => {
   const step = left > 10 * MIN ? 5 * MIN : MIN;
-  return clock(Math.round((now + left) / step) * step);
+  return Math.round((now + left) / step) * step;
 };
-const about = (ms) => (ms < MIN ? 'Under a minute left' : `About ${span(ms)} left`);
+/** Splits "Sat 4:35 PM" into "4:35" and "PM Sat", so the big numbers can stand alone. */
+function bigClock(t) {
+  const d = new Date(t);
+  const parts = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' }).formatToParts(d);
+  const period = parts.filter((p) => p.type === 'dayPeriod').map((p) => p.value).join('');
+  const time = parts.filter((p) => p.type !== 'dayPeriod').map((p) => p.value).join('').trim();
+  const day = new Date().toDateString() === d.toDateString() ? '' : d.toLocaleDateString([], { weekday: 'long' });
+  return [time, [period, day].filter(Boolean).join(' ')];
+}
 
 const WHY = {
-  loading: ['Working out the time…', 'Looking at past tasks'],
-  learning: ['No estimate yet', 'It learns from your finished tasks'],
-  unusual: ['Hard to say', 'Running longer than almost any past task'],
+  loading: ['One sec', 'looking at past tasks'],
+  learning: ['No guess yet', 'still learning your pace'],
+  unusual: ['Hard to say', 'longer than almost any past task'],
 };
 function eta(a, now) {
-  if (a.state === 'needs-you') return ['Paused', `for ${span(now - a.waitingSince)}`];
-  if (a.state === 'done') return ['Done', `${clock(a.endedAt)}, took ${span(a.elapsed)}`];
-  if (a.state === 'stopped') return ['Stopped early', clock(a.endedAt)];
+  if (a.state === 'needs-you') return ['Your turn', `waiting ${span(now - a.waitingSince)}`];
+  if (a.state === 'done') return [`Done ${clock(a.endedAt)}`, ''];
+  if (a.state === 'stopped') return [`Stopped ${clock(a.endedAt)}`, ''];
   const e = a.estimate;
   if (e.reason) return WHY[e.reason];
-  return [about(e.mid), e.slow ? 'Taking longer than most' : `Likely ${range(e.low, e.high)}`];
+  return [e.mid < MIN ? 'Any second' : span(e.mid), `around ${clock(finishTime(now, e.mid))}`];
 }
 
 // ---- Tiny DOM helpers. Text always goes in as text, never as HTML.
@@ -53,98 +61,63 @@ function make(tag, cls, text) {
 }
 const put = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 
-const NS = 'http://www.w3.org/2000/svg';
-function svg(cls, box, shapes) {
-  const el = document.createElementNS(NS, 'svg');
-  el.setAttribute('class', cls);
-  el.setAttribute('viewBox', box);
-  el.setAttribute('aria-hidden', 'true');
-  for (const [tag, attrs] of shapes) {
-    const shape = document.createElementNS(NS, tag);
-    for (const [k, v] of Object.entries(attrs)) shape.setAttribute(k, v);
-    el.append(shape);
-  }
-  return el;
-}
-const line = (d, extra) => ['path', { d, fill: 'none', stroke: '#fff', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', ...extra }];
-const disc = (color) => ['circle', { cx: 11, cy: 11, r: 10, fill: `var(--${color})` }];
-const SHAPES = {
-  'needs-you': [disc('orange'), line('M11 6v5.6'), line('M11 15.6v.01', { 'stroke-width': 2.4 })],
-  done: [disc('green'), line('M6.8 11.4l2.9 2.9 5.5-6.2')],
-  stopped: [disc('grey'), line('M7 11h8')],
-  pending: [['circle', { cx: 11, cy: 11, r: 9, fill: 'none', stroke: 'var(--grey)', 'stroke-width': 1.6, opacity: 0.6 }]],
-  working: Array.from({ length: 8 }, (_, i) => ['line', {
-    x1: 11, y1: 2.5, x2: 11, y2: 7, stroke: 'var(--grey)', 'stroke-width': 2.2, 'stroke-linecap': 'round',
-    transform: `rotate(${i * 45} 11 11)`, style: `animation-delay:${(i / 8 - 1).toFixed(3)}s;opacity:${0.2 + i * 0.1}`,
-  }]),
-};
-SHAPES.completed = SHAPES.done;
-SHAPES.in_progress = SHAPES.working;
-const icon = (state, small = '') => svg(`icon ${small} ${SHAPES[state] === SHAPES.working ? 'spin' : ''}`, '0 0 22 22', SHAPES[state]);
+const isLive = (a) => a.state === 'working' || a.state === 'needs-you';
 
 const cards = new Map();
-function card(id) {
-  if (cards.has(id)) return cards.get(id);
-  const el = make('article', 'card');
-  const c = { el, open: false };
-  const top = make('div', 'top'), left = make('div', 'names'), right = make('div', 'eta');
-  left.append(c.title = make('h3', 'title'), c.project = make('p', 'project'));
+function card(a) {
+  const key = `${isLive(a)} ${a.id}`; // a finished agent gets a smaller row
+  if (cards.has(key)) return cards.get(key);
+  const c = { el: make('article'), open: false };
+  const top = make('div', 'top'), names = make('div'), right = make('p', 'eta');
+  const h = make('h3', 'title');
+  h.append(c.title = make('button'));
+  c.title.type = 'button';
+  names.append(h, c.now = make('p', 'now'));
   right.append(c.eta = make('b'), c.etaSub = make('span'));
-  c.more = make('button', 'more');
-  c.more.type = 'button';
-  c.more.append(svg('', '0 0 12 12', [line('M4 1.5L8.5 6 4 10.5', { stroke: 'currentColor', 'stroke-width': 1.8 })]));
-  top.append(left, right, c.more);
-  // The whole row opens, like a list row on a phone; the arrow is there for the keyboard.
+  top.append(names, right);
   top.onclick = () => { if (!String(getSelection())) { c.open = !c.open; draw(c); } };
   c.trail = make('div', 'trail');
   c.trail.setAttribute('aria-hidden', 'true');
   c.trail.append(c.zone = make('i', 'zone'), c.past = make('i', 'past'));
   c.ends = make('div', 'ends');
-  c.ends.append(c.began = make('span'), c.finish = make('span'));
-  const body = make('div', 'body');
-  body.append(top, c.now = make('p', 'now'), c.trail, c.ends, c.helpers = make('ul', 'helpers'), c.details = make('div', 'details'));
-  el.append(c.icon = make('span'), body);
-  cards.set(id, c);
+  c.ends.append(c.began = make('span'), c.likely = make('span'));
+  c.el.append(top, c.trail, c.ends, c.helpers = make('ul', 'helpers'), c.details = make('div', 'details'));
+  cards.set(key, c);
   return c;
 }
 
 function draw(c) {
   const { a, at: now } = c;
-  const working = a.state === 'working';
-  c.el.className = `card ${a.state}`;
-  if (c.shown !== a.state) { c.icon.replaceChildren(icon(a.state)); c.shown = a.state; }
+  c.el.className = isLive(a) ? `live ${a.state}` : 'past-one';
   put(c.title, a.title);
-  put(c.project, a.project);
+  c.title.setAttribute('aria-expanded', c.open);
   const [big, small] = eta(a, now);
   put(c.eta, big); put(c.etaSub, small);
-
   c.now.hidden = !a.now;
   put(c.now, a.quietFor ? `${a.now}. No news for ${span(a.quietFor)}, so this may be a long step.` : a.now || '');
 
   const e = a.estimate && !a.estimate.reason ? a.estimate : null;
-  c.trail.hidden = !e; c.ends.hidden = !working;
+  c.trail.hidden = !e; c.ends.hidden = a.state !== 'working';
   if (e) {
-    const total = a.elapsed + e.high, pct = (ms) => `${Math.max(2, Math.min(98, (ms / total) * 100))}%`;
+    const total = a.elapsed + e.high, pct = (ms) => `${Math.max(1, Math.min(98, (ms / total) * 100))}%`;
     c.past.style.width = pct(a.elapsed);
     c.zone.style.left = pct(a.elapsed + e.low);
   }
   put(c.began, `Started ${clock(a.startedAt)}`);
-  put(c.finish, e ? `Best guess ${finishClock(now, e.mid)}` : '');
+  put(c.likely, !e ? '' : e.slow ? 'Taking longer than most' : `Likely ${range(e.low, e.high)}`);
 
-  c.helpers.hidden = !a.helpers.length || a.state === 'done' || a.state === 'stopped';
-  // Rebuild only on change, so the spinners don't restart every two seconds.
+  c.helpers.hidden = !a.helpers.length || !isLive(a);
   const helpersNow = JSON.stringify(a.helpers.map((h) => [h.state, h.title, h.now, eta(h, now)[0]]));
-  if (c.helpersShown !== helpersNow) c.helpers.replaceChildren(...a.helpers.map((h) => {
-    const li = make('li');
-    const [t] = eta(h, now);
-    li.append(icon(h.state, 'small'), make('span', '', h.title), make('span', 'time', t));
-    if (h.now) li.append(make('small', '', h.now));
-    return li;
-  }));
-  c.helpersShown = helpersNow;
+  if (c.helpersShown !== helpersNow) {
+    c.helpers.replaceChildren(...a.helpers.map((h) => {
+      const li = make('li', h.state);
+      li.append(make('span', '', h.title), make('span', 'time', h.state === 'done' ? 'Done' : h.state === 'stopped' ? 'Stopped' : eta(h, now)[0]));
+      if (h.now) li.append(make('small', '', h.now));
+      return li;
+    }));
+    c.helpersShown = helpersNow;
+  }
 
-  c.more.setAttribute('aria-label', `Details for ${a.title}`);
-  c.more.setAttribute('aria-expanded', c.open);
   c.details.hidden = !c.open;
   const detailsNow = JSON.stringify([a.ask, a.plan, a.activity]);
   if (c.open && c.detailsShown !== detailsNow) { c.details.replaceChildren(...details(a)); c.detailsShown = detailsNow; }
@@ -152,13 +125,14 @@ function draw(c) {
 
 function details(a) {
   const out = [];
-  const add = (title, el) => out.push(make('h3', '', title), el);
+  const add = (title, el) => out.push(make('h4', '', title), el);
+  if (!isLive(a)) out.push(make('p', '', `${a.state === 'done' ? 'Finished' : 'Stopped'} after ${span(a.elapsed)}`));
   if (a.ask) add('You asked', make('p', '', a.ask));
   if (a.plan && a.plan.length) {
     const ol = make('ol', 'plan');
     for (const s of a.plan) {
       const li = make('li', s.status);
-      li.append(icon(s.status, 'small'), make('span', '', s.text));
+      li.append(make('span', '', s.text));
       ol.append(li);
     }
     add(`To-do list (${a.plan.filter((s) => s.status === 'completed').length} of ${a.plan.length} done)`, ol);
@@ -175,47 +149,88 @@ function details(a) {
   return out;
 }
 
-function headline(s) {
-  const by = (st) => s.agents.filter((a) => a.state === st);
-  const needs = by('needs-you'), work = by('working');
-  const count = (n) => (n === 1 ? '1 agent' : `${n} agents`);
-  const known = work.filter((a) => a.estimate && !a.estimate.reason);
-  const last = known.length ? Math.max(...known.map((a) => a.estimate.mid)) : null;
-  const when = last == null ? '' : work.length === 1 ? `It might be done around ${finishClock(s.now, last)}.`
-    : `The last one might be done around ${finishClock(s.now, last)}.`;
-  if (needs.length) {
-    return [needs.length === 1 ? '1 agent needs you' : `${needs.length} agents need you`,
-      `Open Claude Code to answer.${work.length ? ` ${count(work.length)} still working. ${when}` : ''}`];
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+function hero(s) {
+  const needs = s.agents.filter((a) => a.state === 'needs-you'), work = s.agents.filter((a) => a.state === 'working');
+  const known = work.filter((a) => !a.estimate.reason);
+  let lead = '', big, period = '', sub;
+  if (known.length) {
+    [big, period] = bigClock(finishTime(s.now, Math.max(...known.map((a) => a.estimate.mid))));
+    lead = work.length === 1 ? 'Done around' : 'All done around';
+  } else if (work.length) big = 'On it';
+  else if (needs.length) big = 'Your turn';
+  else big = 'All quiet';
+
+  if (work.length) {
+    const folders = [...new Set(work.map((a) => a.folder))];
+    sub = `${plural(work.length, 'agent')} working ${folders.length === 1 ? `in ${work[0].project}` : `across ${folders.length} folders`}.`;
+    if (known.length < work.length) sub += known.length ? ` No guess yet for ${work.length - known.length} of them.` : ' No guess yet on the time.';
+  } else sub = needs.length ? '' : s.agents.length ? 'Nothing is running. Recent work is below.' : 'Start something in Claude Code and it will show up here.';
+
+  put($('#lead'), lead); $('#lead').hidden = !lead;
+  put($('#headline'), big); put($('#period'), period);
+  const call = needs.length ? `${plural(needs.length, 'agent')} ${needs.length === 1 ? 'needs' : 'need'} an answer from you in Claude Code.` : '';
+  if ($('#sub').textContent !== `${call} ${sub}`.trim()) {
+    $('#sub').replaceChildren(...(call ? [make('b', '', call), sub && ` ${sub}`] : [sub]).filter(Boolean));
   }
-  if (work.length) return [`${count(work.length)} ${work.length === 1 ? 'is' : 'are'} working`, when || 'You can leave them to it.'];
-  return ['All quiet', s.agents.length ? 'Nothing is running. Recent work is below.' : 'Start something in Claude Code and it will show up here.'];
+  document.body.dataset.mood = needs.length ? 'needs' : work.length ? 'working' : 'quiet';
+  document.title = `${needs.length ? 'Your turn' : known.length ? `${big} ${period}`.trim() : big} – What’s Yo ETA`;
 }
 
-const ORDER = { needs: (a, b) => a.waitingSince - b.waitingSince, working: (a, b) => a.startedAt - b.startedAt, finished: (a, b) => b.endedAt - a.endedAt };
+const FEW = 3;
+const folders = new Map();
+function folder(key) {
+  if (folders.has(key)) return folders.get(key);
+  const f = { el: make('section', 'folder'), all: false };
+  const head = make('div');
+  head.append(f.name = make('h2'), f.count = make('p', 'count'));
+  const body = make('div');
+  body.append(f.live = make('div'), f.pastBox = make('div', 'past-list'));
+  f.pastBox.append(f.past = make('div'), f.more = make('button', 'all'));
+  f.more.type = 'button';
+  f.more.onclick = () => { f.all = !f.all; drawFolder(f); };
+  f.el.append(head, body);
+  folders.set(key, f);
+  return f;
+}
+
+/** Puts exactly these elements in the box, in order, without rebuilding the ones already there. */
+function arrange(box, els) {
+  els.forEach((el, i) => { if (box.children[i] !== el) box.insertBefore(el, box.children[i] || null); });
+  while (box.children.length > els.length) box.lastChild.remove();
+}
+
+function drawFolder(f) {
+  const { agents, now } = f;
+  const show = (list) => list.map((a) => { const c = card(a); c.a = a; c.at = now; draw(c); return c.el; });
+  const needs = agents.filter((a) => a.state === 'needs-you').sort((a, b) => a.waitingSince - b.waitingSince);
+  const work = agents.filter((a) => a.state === 'working').sort((a, b) => a.startedAt - b.startedAt);
+  const past = agents.filter((a) => !isLive(a)).sort((a, b) => b.endedAt - a.endedAt);
+  put(f.name, agents[0].project);
+  put(f.count, [needs.length && (needs.length === 1 ? '1 needs you' : `${needs.length} need you`), work.length && `${work.length} working`].filter(Boolean).join(', ')
+    || `${past.length} finished`);
+  arrange(f.live, show([...needs, ...work]));
+  f.live.className = needs.length + work.length ? 'live-list' : '';
+  f.pastBox.hidden = !past.length;
+  arrange(f.past, show(f.all ? past : past.slice(0, FEW)));
+  f.more.hidden = past.length <= FEW;
+  put(f.more, f.all ? 'Show fewer' : `Show ${past.length - FEW} more finished`);
+}
+
 function render(s) {
-  const groups = {
-    needs: s.agents.filter((a) => a.state === 'needs-you'),
-    working: s.agents.filter((a) => a.state === 'working'),
-    finished: s.agents.filter((a) => a.state === 'done' || a.state === 'stopped'),
-  };
-  for (const [name, list] of Object.entries(groups)) {
-    const section = $(`#${name}`), box = $('.cards', section);
-    section.hidden = !list.length;
-    const els = list.sort(ORDER[name]).slice(0, name === 'finished' ? 12 : 99).map((a) => {
-      const c = card(a.id);
-      c.a = a; c.at = s.now;
-      return c;
-    });
-    els.forEach((c, i) => {
-      draw(c);
-      if (box.children[i] !== c.el) box.insertBefore(c.el, box.children[i] || null);
-    });
-    while (box.children.length > els.length) box.lastChild.remove();
-  }
-  const [h, sub] = headline(s);
-  put($('#headline'), h); put($('#sub'), sub);
-  const busy = groups.working.length;
-  document.title = groups.needs.length ? 'Needs you · What’s Yo ETA' : busy ? `${busy} working · What’s Yo ETA` : 'What’s Yo ETA';
+  hero(s);
+  const groups = new Map();
+  for (const a of s.agents) groups.set(a.folder, [...(groups.get(a.folder) || []), a]);
+  const rank = (list) => (list.some((a) => a.state === 'needs-you') ? 0 : list.some((a) => a.state === 'working') ? 1 : 2);
+  const latest = (list) => Math.max(...list.map((a) => a.endedAt || a.startedAt));
+  const order = [...groups].sort(([, a], [, b]) => rank(a) - rank(b) || latest(b) - latest(a));
+  arrange($('#folders'), order.map(([key, agents]) => {
+    const f = folder(key);
+    f.agents = agents; f.now = s.now;
+    drawFolder(f);
+    return f.el;
+  }));
 }
 
 // ---- Optional alerts
@@ -243,8 +258,10 @@ async function tick() {
     misses = 0;
   } catch {
     if (++misses >= 3) {
-      put($('#headline'), 'What’s Yo ETA has stopped');
-      put($('#sub'), 'Your agents are not affected. Start it again to see them here.');
+      put($('#lead'), ''); put($('#period'), '');
+      put($('#headline'), 'Stopped');
+      document.body.dataset.mood = 'quiet';
+      put($('#sub'), 'This page has stopped updating, but your agents are not affected. Start What’s Yo ETA again to see them here.');
     }
   }
   setTimeout(tick, 2000);
