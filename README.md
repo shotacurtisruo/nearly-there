@@ -23,7 +23,7 @@ claude plugin marketplace add shotacurtisruo/whats-yo-eta
 claude plugin install whats-yo-eta@whats-yo-eta
 ```
 
-In a new session, a panel opens beside the chat when Claude starts a helper. The eyes at the top glance around while agents work, stare at you when one needs you, and doze when all is quiet.
+In a new session, a panel opens beside the chat when Claude starts a helper, or when a request takes more than a minute. The eyes at the top glance around while agents work, stare at you when one needs you, and doze when all is quiet.
 
 ![The card at the top of the panel in four states: two finish times, "Your turn" and "All quiet". The eyes change with each.](docs/moods.jpg)
 

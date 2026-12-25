@@ -22,13 +22,14 @@ function engine(on: any, agents: object[], seen: { opens: number; runs: string[]
   on('command.register', () => ({ value: { command: 'eta' } }))
   on('ui.open', () => { seen.opens++; return { value: { isPlaced: true } } })
   on('ui.close', () => ({}))
-  on('clock.every', () => ({ value: undefined }))
   on('session.start', (_: unknown, e: any) => ({ cwd: e.cwd }))
   mock.store(on)
+  const clock = mock.clock(on)
   on('ui.panes', () => ({ value: [] }))
   on('tool.call', () => ({ result: {} }))
   on('http.fetch', () => ({ value: { status: 200, ok: true, headers: {}, text: JSON.stringify({ now, ready: true, agents }) } }))
   on('process.run', (_: unknown, e: any) => { seen.runs.push(e.argv); return { value: { exitCode: 0, stdout: '', stderr: '' } } })
+  return clock
 }
 const settle = async () => { for (let i = 0; i < 500; i++) await Promise.resolve() }
 
@@ -45,6 +46,8 @@ test('shows agents by folder, on every surface', async ($, on) => {
         for (const text of [/bakery/, /news/, /Build the booking form/, /8 min/, /Your turn/, /Check small screens/, /Likely 3–20 min/, /1 more finished/]) {
           if (!(await ui.find({ type: 'Text', text }))) throw new Error(`${surface} lacks ${text}`)
         }
+        const hasBar = surface === 'terminal' ? await ui.find({ type: 'Text', text: /▌/ }) : (await ui.findAll({ type: 'Svg' })).length === 2
+        if (!hasBar) throw new Error(`${surface} lacks the pixel bar`)
         await ui.press({ key: 'full-page' })
       }
       await ui.unmount()
@@ -85,4 +88,28 @@ test('stays out of scripted runs, which have no screen', async ($, on) => {
   await $.tool.call({ tool: 'Agent', prompt: 'x', description: 'x' } as any)
   await settle()
   expect(seen.opens).toBe(0)
+})
+
+test('opens when a request runs past a minute, not for a quick one or a helper’s own turn', async ($, on) => {
+  const seen = { opens: 0, runs: [] as string[][] }
+  const clock = engine(on, [], seen)
+  on('turn.start', (_: unknown, e: any) => ({ turnId: e.turnId }))
+  on('turn.complete', () => ({ text: '' }))
+  const start = (turnId: string, agentId?: string) => $.turn.start({ text: 'x', turnId, ...(agentId && { agentId }) } as any)
+  const end = (turnId: string, agentId?: string) => $.turn.complete({ text: '', turnId, reason: 'answer', ...(agentId && { agentId }) } as any)
+  await start('quick')
+  await clock.advance(50e3)
+  await end('quick')
+  await start('helper', 'a1')
+  await clock.advance(70e3)
+  await settle()
+  expect(seen.opens).toBe(0)
+  await start('long')
+  await end('helper', 'a1')
+  await clock.advance(59e3)
+  await settle()
+  expect(seen.opens).toBe(0)
+  await clock.advance(2e3)
+  await settle()
+  expect(seen.opens).toBe(1)
 })

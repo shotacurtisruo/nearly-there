@@ -2,16 +2,18 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Live, View } from '../types'
-import { blocks, card } from './art'
+import { blocks, card, pixels } from './art'
 import { STOPPED, viewOf } from './view'
 
 const PANE = 'whats-yo-eta'
 const TITLE = 'What’s Yo ETA'
 const URL = 'http://127.0.0.1:4747/api/state'
+const LONG_MS = 60e3
 const TAXI = '#ffc400'
 const view = atom({ plugin: 'whats-yo-eta', key: 'view' } as const, STOPPED, { shape: 'view-1' })
 
 let isOpen = false, wasClosed = false, isBusy = false, isDeciding = false, shown = ''
+let timer: { cancel: () => void } | undefined // runs while Claude works on a request
 
 function page($: EngineInterface, flags: string[] = []) {
   return $.process.run(['node', `${$.plugin.root}/bin/whats-yo-eta.js`, '--background', ...flags])
@@ -45,8 +47,8 @@ async function open($: EngineInterface) {
   await refresh($)
 }
 
-/** Opens the panel when a helper starts: not if it is up, was closed or turned off, or in a script with no screen. */
-async function openForHelper($: EngineInterface) {
+/** Opens the panel when a helper starts or a request runs long: not if it is up, was closed or turned off, or in a script with no screen. */
+async function openByItself($: EngineInterface) {
   if (isOpen || wasClosed || isDeciding) return
   isDeciding = true // several helpers can start at once
   try {
@@ -71,7 +73,7 @@ export const register: Register = on => {
     const choice = e.args.trim().toLowerCase()
     if (choice === 'off' || choice === 'on') {
       await $.store.set('isAutoOff', choice === 'off')
-      return { text: choice === 'off' ? 'It won’t open by itself any more. Type /eta to open it, or /eta on to undo this.' : 'It will open by itself when a helper starts.' }
+      return { text: choice === 'off' ? 'It won’t open by itself any more. Type /eta to open it, or /eta on to undo this.' : 'It will open by itself when a helper starts or a request takes more than a minute.' }
     }
     wasClosed = false
     await open($)
@@ -79,7 +81,20 @@ export const register: Register = on => {
   })
 
   on('tool.call', { tool: 'Agent' }, async ($, e, next) => {
-    void openForHelper($)
+    void openByItself($)
+    return next(e)
+  })
+
+  on('turn.start', async ($, e, next) => {
+    if (e.agentId === undefined) {
+      timer?.cancel()
+      timer = $.clock.after(LONG_MS, () => void openByItself($))
+    }
+    return next(e)
+  })
+
+  on('turn.complete', async ($, e, next) => {
+    if (e.agentId === undefined) timer?.cancel()
     return next(e)
   })
 
@@ -113,25 +128,20 @@ export const register: Register = on => {
     }
     if (e.props.placement === 'widget') return hero()
 
-    const bar = ({ past, zone }: NonNullable<Live['bar']>) => {
-      if (isTerminal) {
+    const bar = ({ past, zone }: NonNullable<Live['bar']>, isMoving: boolean) => {
+      if (e.surface === 'terminal') {
         const cells = Math.max(10, e.props.bodyColumns - 1)
         const a = Math.max(1, Math.round((cells * past) / 100)), b = Math.max(0, Math.round((cells * zone) / 100) - a)
         return (
           <Text>
-            <Text>{'━'.repeat(a)}</Text>
-            <Text dimColor>{'─'.repeat(b)}</Text>
-            <Text color={TAXI}>{'━'.repeat(Math.max(1, cells - a - b))}</Text>
+            <Text>{'▌'.repeat(a)}</Text>
+            <Text dimColor>{'·'.repeat(b)}</Text>
+            <Text color={TAXI}>{'▌'.repeat(Math.max(1, cells - a - b))}</Text>
           </Text>
         )
       }
-      return (
-        <Box width="100%" height={0.4} backgroundColor="promptBorder">
-          <Box width={`${past}%`} height={0.4} backgroundColor="text" />
-          <Box width={`${zone - past}%`} height={0.4} />
-          <Box width={`${100 - zone}%`} height={0.4} backgroundColor={TAXI} />
-        </Box>
-      )
+      const { Svg } = $.ui.resolve(e)
+      return <Svg source={pixels({ past, zone }, isMoving)} alt="Time so far, then the likely finish in yellow" isInteractive />
     }
 
     const agent = (a: Live) => (
@@ -146,7 +156,7 @@ export const register: Register = on => {
             <Text size="footnote" dimColor>{a.small}</Text>
           </Box>
         </Box>
-        {a.bar && bar(a.bar)}
+        {a.bar && bar(a.bar, !a.needsYou)}
         {!a.needsYou && (
           <Box justifyContent="space-between" gap="md">
             <Text size="caption" dimColor>{a.began}</Text>

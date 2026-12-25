@@ -25,6 +25,24 @@ export function card({ mood, lead, big, period }: View): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="${isTime ? 278 : 230}" viewBox="0 0 400 ${isTime ? 174 : 144}" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif" fill="${INK}"><rect width="400" height="100%" rx="18" fill="#ffc400"/><svg x="316" y="14" width="64" height="64" viewBox="0 0 64 64">${eyes(mood)}</svg><text x="24" y="46" font-size="19" font-weight="600" letter-spacing="-.3">${safe(lead || 'What’s Yo ETA')}</text><text x="${isTime ? 19 : 22}" y="${isTime ? 148 : 114}" font-size="${size}" font-weight="700" letter-spacing="${isTime ? -5.5 : -2.6}">${safe(big)}${small}</text></svg>`
 }
 
+const COLS = 40, ROWS = 3
+const RAGGED = [0, 1.4, 0.7] // each row starts a little further along, so the edges look torn
+const PACE = ['1.1s -.2s', '1.7s -.9s', '1.4s -.5s', '2.1s -1.3s', '.9s 0s']
+/** The pixel bar, from percents: ink for the time so far, yellow for the stretch where it is likely to finish. */
+export function pixels({ past, zone }: { past: number; zone: number }, isMoving: boolean): string {
+  const paths = new Map<string, string>() // pixels that look and move alike share one path
+  for (let row = 0; row < ROWS; row++) for (let col = 0; col < COLS; col++) {
+    const at = col + RAGGED[row]!, end = (past / 100) * COLS
+    const isOn = at < end || (col === 0 && row === 0), isLikely = !isOn && at >= (zone / 100) * COLS
+    const isLively = isMoving && (isOn ? at > end - 3.5 : isLikely && (col * 7 + row * 5) % 9 === 0)
+    const look = `${isOn ? 'on' : isLikely ? 'likely' : 'off'}${isLively ? ` f${(col * 3 + row * 2) % 5}` : ''}`
+    paths.set(look, `${paths.get(look) ?? ''}M${col * 10 + 1} ${row * 10 + 1}h8v8h-8z`)
+  }
+  // The faint outline keeps the ink visible if the drawing's light or dark mode ever differs from the panel's.
+  const style = `.on{fill:${INK};stroke:#8886}.likely{fill:#ffc400}.off{fill:#8883}@media (prefers-color-scheme:dark){.on{fill:#f5f5f3}}@media (prefers-reduced-motion:no-preference){@keyframes flicker{0%,100%{opacity:1}50%{opacity:.3}}${PACE.map((p, i) => `.f${i}{animation:flicker ${p} steps(2,jump-none) infinite}`).join('')}}`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="48" viewBox="0 0 400 30"><style>${style}</style>${[...paths].map(([look, d]) => `<path class="${look}" d="${d}"/>`).join('')}</svg>`
+}
+
 const DIGITS: Record<string, readonly [string, string, string]> = {
   0: ['█▀█', '█ █', '▀▀▀'], 1: ['▀█ ', ' █ ', '▀▀▀'], 2: ['▀▀█', '█▀▀', '▀▀▀'], 3: ['▀▀█', ' ▀█', '▀▀▀'], 4: ['█ █', '▀▀█', '  ▀'],
   5: ['█▀▀', '▀▀█', '▀▀▀'], 6: ['█▀▀', '█▀█', '▀▀▀'], 7: ['▀▀█', '  █', '  ▀'], 8: ['█▀█', '█▀█', '▀▀▀'], 9: ['█▀█', '▀▀█', '▀▀▀'],

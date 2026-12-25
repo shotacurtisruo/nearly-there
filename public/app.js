@@ -63,6 +63,28 @@ const put = (el, text) => { if (el.textContent !== text) el.textContent = text; 
 
 const isLive = (a) => a.state === 'working' || a.state === 'needs-you';
 
+// ---- The pixel bar: ink for the time so far, yellow for the stretch where it is likely to finish.
+const ROWS = 3, PITCH = 9;
+const RAGGED = [0, 1.4, 0.7]; // each row starts a little further along, so the edges look torn
+function pixels(c) {
+  if (!c.span || !c.trail.clientWidth) return;
+  const cols = Math.max(12, Math.floor((c.trail.clientWidth + 2) / PITCH));
+  if (c.cols !== cols) {
+    c.trail.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+    c.trail.replaceChildren(...Array.from({ length: cols * ROWS }, () => make('i')));
+    c.cols = cols;
+  }
+  const [past, zone] = c.span.map((part) => part * cols);
+  [...c.trail.children].forEach((el, i) => {
+    const row = Math.floor(i / cols), col = i % cols, at = col + RAGGED[row];
+    const on = at < past || (col === 0 && row === 0), likely = !on && at >= zone;
+    const lively = on ? at > past - 3.5 : likely && (col * 7 + row * 5) % 9 === 0;
+    const cls = `${on ? 'past' : likely ? 'zone' : ''}${lively ? ` flicker f${(col * 3 + row * 2) % 5}` : ''}`;
+    if (el.className !== cls) el.className = cls; // untouched pixels keep their rhythm
+  });
+}
+const resized = new ResizeObserver((list) => { for (const { target } of list) pixels(target.card); });
+
 const cards = new Map();
 function card(a) {
   const key = `${isLive(a)} ${a.id}`; // a finished agent gets a smaller row
@@ -78,7 +100,8 @@ function card(a) {
   top.onclick = () => { if (!String(getSelection())) { c.open = !c.open; draw(c); } };
   c.trail = make('div', 'trail');
   c.trail.setAttribute('aria-hidden', 'true');
-  c.trail.append(c.zone = make('i', 'zone'), c.past = make('i', 'past'));
+  c.trail.card = c;
+  resized.observe(c.trail);
   c.ends = make('div', 'ends');
   c.ends.append(c.began = make('span'), c.likely = make('span'));
   c.el.append(top, c.trail, c.ends, c.helpers = make('ul', 'helpers'), c.details = make('div', 'details'));
@@ -99,9 +122,9 @@ function draw(c) {
   const e = a.estimate && !a.estimate.reason ? a.estimate : null;
   c.trail.hidden = !e; c.ends.hidden = a.state !== 'working';
   if (e) {
-    const total = a.elapsed + e.high, pct = (ms) => `${Math.max(1, Math.min(98, (ms / total) * 100))}%`;
-    c.past.style.width = pct(a.elapsed);
-    c.zone.style.left = pct(a.elapsed + e.low);
+    const total = a.elapsed + e.high, part = (ms) => Math.max(0.01, Math.min(0.98, ms / total));
+    c.span = [part(a.elapsed), part(a.elapsed + e.low)];
+    pixels(c);
   }
   put(c.began, `Started ${clock(a.startedAt)}`);
   put(c.likely, !e ? '' : e.slow ? 'Taking longer than most' : `Likely ${range(e.low, e.high)}`);

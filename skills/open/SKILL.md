@@ -13,6 +13,6 @@ It starts a small local page and opens it in the browser. If it is already runni
 
 Then tell the user, in one short sentence, that the page is open at the address the command printed. To stop it, run the same command with `--stop` in place of `--background`.
 
-There is also a panel beside the chat, which opens by itself when a helper starts. Only the user can control it: they type `/eta` to open it, `/eta off` to stop it opening by itself, and `/eta on` to undo that. If they ask for one of those, tell them which to type.
+There is also a panel beside the chat, which opens by itself when a helper starts or a request takes more than a minute. Only the user can control it: they type `/eta` to open it, `/eta off` to stop it opening by itself, and `/eta on` to undo that. If they ask for one of those, tell them which to type.
 
 If `node` is not found, tell the user that What’s Yo ETA needs Node.js 18 or newer from https://nodejs.org. Do not install it for them.

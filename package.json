@@ -1,6 +1,6 @@
 {
   "name": "whats-yo-eta",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "See what your Claude Code agents are doing, and roughly when they'll be done, in plain language.",
   "license": "MIT",
   "bin": { "whats-yo-eta": "bin/whats-yo-eta.js" },

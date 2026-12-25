@@ -64,10 +64,14 @@ h1 small { margin-left: .22em; font-size: .26em; font-weight: 600; letter-spacin
 .needs-you .eta b, .needs-you .now { color: var(--alert); }
 
 /* Ink: time so far. Yellow: the stretch where it is likely to finish. */
-.trail { position: relative; height: 8px; margin: 18px 0 8px; border-radius: 4px; background: var(--track); overflow: hidden; }
-.trail i { position: absolute; top: 0; bottom: 0; }
-.trail .past { left: 0; background: var(--ink); border-radius: 4px; transition: width 1.8s linear; }
-.trail .zone { right: 0; background: var(--taxi); transition: left 1.8s linear; }
+.trail { display: grid; gap: 2px; margin: 18px 0 10px; }
+.trail[hidden] { display: none; }
+.trail i { height: 7px; border-radius: 1px; background: var(--track); transition: background .8s; }
+.trail .past { background: var(--ink); }
+.trail .zone { background: var(--taxi); }
+.working .flicker { animation: flicker var(--d) steps(2, jump-none) var(--at) infinite; }
+.f0 { --d: 1.1s; --at: -.2s; } .f1 { --d: 1.7s; --at: -.9s; } .f2 { --d: 1.4s; --at: -.5s; } .f3 { --d: 2.1s; --at: -1.3s; } .f4 { --d: .9s; --at: 0s; }
+@keyframes flicker { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
 .ends { display: flex; justify-content: space-between; gap: 16px; color: var(--soft); font-size: 13px; }
 
 .helpers { margin-top: 22px; }
